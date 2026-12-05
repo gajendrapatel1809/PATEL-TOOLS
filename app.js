@@ -1,10 +1,12 @@
-﻿/* ============================================
+/* ============================================
    Patel Tools - App
    ============================================ */
 
 // Configure PDF.js worker
 if (window['pdfjsLib']) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = window.PT_LOCAL_LIBS
+    ? 'lib/pdf.worker.min.js'
+    : 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 }
 
 /* ---------- Tool Catalog ---------- */
@@ -169,7 +171,66 @@ function fmtBytes(bytes) {
 function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
 function getExt(name) { const m = name.toLowerCase().match(/\.([a-z0-9]+)$/); return m ? m[1] : ''; }
 function baseName(name) { return name.replace(/\.[^.]+$/, ''); }
+function isNativeApp() {
+  try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }
+  catch (e) { return false; }
+}
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => { const t = String(r.result || ''); resolve(t.slice(t.indexOf(',') + 1)); };
+    r.onerror = () => reject(r.error || new Error('File read failed'));
+    r.readAsDataURL(blob);
+  });
+}
+function showToast(msg, ms) {
+  let t = document.getElementById('ptToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'ptToast';
+    t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);max-width:90%;background:#12332d;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;z-index:99999;box-shadow:0 8px 24px rgba(0,0,0,.25);text-align:center;';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(t._h);
+  t._h = setTimeout(() => { t.style.display = 'none'; }, ms || 4500);
+}
+async function nativeSave(blob, filename) {
+  const plugins = (window.Capacitor && window.Capacitor.Plugins) || {};
+  const FS = plugins.Filesystem;
+  const Share = plugins.Share;
+  const safe = String(filename || 'file').replace(/[\\/:*?"<>|]+/g, '_');
+  if (!FS) { showToast('Save plugin nahi mila. App dobara install karein.'); return; }
+  try {
+    const data = await blobToBase64(blob);
+    // 1) Phone ke Documents/PatelTools folder mein save karne ki koshish
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await FS.writeFile({ path: 'PatelTools/' + safe, data: data, directory: 'DOCUMENTS', recursive: true });
+        showToast('Saved: Documents/PatelTools/' + safe, 6000);
+        return;
+      } catch (e1) {
+        if (attempt === 0 && FS.requestPermissions) {
+          try { await FS.requestPermissions(); } catch (e2) { break; }
+        }
+      }
+    }
+    // 2) Nahi hua to share sheet (WhatsApp, Drive, Files, Gallery waghera)
+    const w = await FS.writeFile({ path: safe, data: data, directory: 'CACHE' });
+    if (Share) {
+      await Share.share({ title: safe, url: w.uri, dialogTitle: 'Save / Share' });
+    } else {
+      showToast('File ban gayi par save nahi ho saki.');
+    }
+  } catch (err) {
+    const m = String((err && err.message) || err || '');
+    if (/cancel/i.test(m)) return;
+    showToast('Save nahi hua: ' + m, 7000);
+  }
+}
 function downloadBlob(blob, filename) {
+  if (isNativeApp()) { nativeSave(blob, filename); return; }
   saveAs(blob, filename);
 }
 function revokeObjectUrls() {
@@ -1963,7 +2024,7 @@ function renderCompressImage(tool) {
     const url = makeObjectUrl(file);
     document.getElementById('ciPreview').innerHTML = `<img src="${url}" alt="Preview">`;
     const img = await loadImage(url);
-    document.getElementById('ciMeta').textContent = `Original: ${img.naturalWidth} ? ${img.naturalHeight}px ? ${fmtBytes(file.size)}`;
+    document.getElementById('ciMeta').textContent = `Original: ${img.naturalWidth} x ${img.naturalHeight}px | ${fmtBytes(file.size)}`;
     const kb = Math.round(file.size/1024);
     const target = kb > 500 ? 200 : kb > 200 ? 100 : Math.max(20, Math.round(kb * 0.7));
     document.getElementById('ciTarget').value = target;
@@ -2033,7 +2094,7 @@ function renderCompressImage(tool) {
       document.getElementById('ciPreview').innerHTML = `<img src="${url}" alt="Compressed preview">`;
       const hit = after <= targetBytes;
       let msg = `${fmtBytes(before)} ? <strong>${fmtBytes(after)}</strong> (${pct >= 0 ? pct + '% smaller' : 'size changed'}).`;
-      msg += ` Dimensions: ${img.naturalWidth} ? ${img.naturalHeight}px (same).`;
+      msg += ` Dimensions: ${img.naturalWidth} x ${img.naturalHeight}px (same).`;
       if (hit) msg += ` Target ${targetKB} KB ke andar aa gaya.`;
       else msg += ` Target ${targetKB} KB tak bina resize ke nahi pahunch paya. JPG/WebP try karein ya target thoda bada rakhein.`;
       if (format === 'image/png' && !hit) msg += ` PNG lossless hota hai, isliye KB kam karna limited hai. JPG choose karein.`;
@@ -2187,7 +2248,7 @@ function renderResizeImage(tool) {
     img = await loadImage(url);
     naturalW = img.naturalWidth; naturalH = img.naturalHeight; aspect = naturalW / naturalH;
     document.getElementById('rsPreview').innerHTML = `<img src="${url}" alt="Preview">`;
-    document.getElementById('rsMeta').textContent = `Original: ${naturalW} ? ${naturalH}px ? ${fmtBytes(file.size)}`;
+    document.getElementById('rsMeta').textContent = `Original: ${naturalW} x ${naturalH}px | ${fmtBytes(file.size)}`;
     document.getElementById('optsPanel').style.display = 'block';
     lastWPx = naturalW; lastHPx = naturalH;
     setInputsFromPx(naturalW, naturalH);
@@ -2217,8 +2278,8 @@ function renderResizeImage(tool) {
       downloadBlob(blob, name);
       const url = makeObjectUrl(blob);
       document.getElementById('rsPreview').innerHTML = `<img src="${url}" alt="Resized preview">`;
-      document.getElementById('rsMeta').textContent = `Resized: ${w} ? ${h}px ? ${fmtBytes(blob.size)} (Original: ${naturalW}?${naturalH}px)`;
-      showResult('result', `<h4>Resize complete</h4><p>New size: ${w} ? ${h}px (${fmtBytes(blob.size)}).</p><button class="btn btn-primary" id="dlRs">Download again</button>`);
+      document.getElementById('rsMeta').textContent = `Resized: ${w} x ${h}px | ${fmtBytes(blob.size)} (Original: ${naturalW}x${naturalH}px)`;
+      showResult('result', `<h4>Resize complete</h4><p>New size: ${w} x ${h}px (${fmtBytes(blob.size)}).</p><button class="btn btn-primary" id="dlRs">Download again</button>`);
       document.getElementById('dlRs').addEventListener('click', ()=>downloadBlob(blob,name));
       setStatus('status','Done! Image resized.','success');
     } catch (err) {
@@ -2336,7 +2397,7 @@ function renderCropImage(tool) {
     if (x) x.value = Math.round(crop.x);
     if (y) y.value = Math.round(crop.y);
     const meta = document.getElementById('crMeta');
-    if (meta && img) meta.textContent = `Original: ${img.naturalWidth} ? ${img.naturalHeight}px ? Crop: ${Math.round(crop.w)} ? ${Math.round(crop.h)}px`;
+    if (meta && img) meta.textContent = `Original: ${img.naturalWidth} x ${img.naturalHeight}px | Crop: ${Math.round(crop.w)} x ${Math.round(crop.h)}px`;
   }
 
   function clampCrop() {
@@ -2605,6 +2666,28 @@ function renderPassportPhoto(tool) {
           </div>
           <div class="field-row">
             <div class="field">
+              <label for="ppOrient">Paper direction</label>
+              <select class="select" id="ppOrient">
+                <option value="portrait" selected>Portrait (khada)</option>
+                <option value="landscape">Landscape (leta)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ppCols">Columns (ek line mein)</label>
+              <input type="number" class="input" id="ppCols" value="0" min="0" max="20">
+              <span class="hint">0 = auto</span>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="ppRows">Rows (kitni line)</label>
+              <input type="number" class="input" id="ppRows" value="0" min="0" max="20">
+              <span class="hint">Columns aur Rows dono daalo (jaise 6 aur 6), photo apne aap fit ho jayegi.</span>
+            </div>
+            <div class="field"></div>
+          </div>
+          <div class="field-row">
+            <div class="field">
               <label for="ppGap">Gap (mm)</label>
               <input type="number" class="input" id="ppGap" value="2" min="0" max="20" step="0.5">
             </div>
@@ -2661,10 +2744,10 @@ function renderPassportPhoto(tool) {
     };
   }
 
-  function makePassportCanvas() {
+  function makePassportCanvas(wMmOv, hMmOv) {
     const s = getSettings();
-    const W = mmToPx(s.photo.wMm, s.dpi);
-    const H = mmToPx(s.photo.hMm, s.dpi);
+    const W = mmToPx(wMmOv || s.photo.wMm, s.dpi);
+    const H = mmToPx(hMmOv || s.photo.hMm, s.dpi);
     const canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
@@ -2683,7 +2766,12 @@ function renderPassportPhoto(tool) {
 
   function getPaper() {
     const k = document.getElementById('ppPaper').value;
-    return paperPresets[k] || paperPresets['a4'];
+    const p = paperPresets[k] || paperPresets['a4'];
+    const o = document.getElementById('ppOrient');
+    if (o && o.value === 'landscape') {
+      return { label: p.label + ' - landscape', wMm: p.hMm, hMm: p.wMm };
+    }
+    return p;
   }
 
   function calcFit() {
@@ -2693,16 +2781,42 @@ function renderPassportPhoto(tool) {
     const marginMm = Math.max(0, parseFloat(document.getElementById('ppMargin').value || 0));
     const availW = paper.wMm - marginMm * 2;
     const availH = paper.hMm - marginMm * 2;
-    const cols = Math.max(0, Math.floor((availW + gapMm) / (s.photo.wMm + gapMm)));
-    const rows = Math.max(0, Math.floor((availH + gapMm) / (s.photo.hMm + gapMm)));
-    return { cols, rows, max: cols * rows, paper, gapMm, marginMm };
+    const colsEl = document.getElementById('ppCols');
+    const rowsEl = document.getElementById('ppRows');
+    const gc = colsEl ? (parseInt(colsEl.value || '0', 10) || 0) : 0;
+    const gr = rowsEl ? (parseInt(rowsEl.value || '0', 10) || 0) : 0;
+    let cols, rows, pw = s.photo.wMm, ph = s.photo.hMm, grid = false;
+    if (gc > 0 && gr > 0) {
+      // Grid mode: columns x rows fix, photo apne aap fit hoke chhoti ho sakti hai
+      grid = true; cols = gc; rows = gr;
+      const cellW = (availW - (cols - 1) * gapMm) / cols;
+      const cellH = (availH - (rows - 1) * gapMm) / rows;
+      if (cellW <= 0 || cellH <= 0) { pw = 0; ph = 0; }
+      else {
+        const k = Math.min(1, cellW / pw, cellH / ph);
+        pw = pw * k; ph = ph * k;
+      }
+    } else {
+      cols = Math.max(0, Math.floor((availW + gapMm) / (pw + gapMm)));
+      rows = Math.max(0, Math.floor((availH + gapMm) / (ph + gapMm)));
+    }
+    const shrunk = grid && pw > 0 && pw < s.photo.wMm - 0.05;
+    return { cols, rows, max: cols * rows, paper, gapMm, marginMm, grid, photoW: pw, photoH: ph, shrunk };
   }
 
   function updateFitInfo() {
     const fit = calcFit();
     const hint = document.getElementById('ppFitHint');
     const countInput = document.getElementById('ppCount');
-    if (hint) hint.textContent = `Max fit on ${fit.paper.label}: ${fit.max} photos (${fit.cols} x ${fit.rows}).`;
+    if (hint) {
+      let extra = '';
+      if (fit.grid) {
+        extra = fit.photoW > 0
+          ? ` Photo size: ${fit.photoW.toFixed(1)} x ${fit.photoH.toFixed(1)} mm${fit.shrunk ? ' (chuni hui size se chhoti)' : ''}.`
+          : ' Grid bahut bada hai, rows/columns kam karein.';
+      }
+      hint.textContent = `Max fit on ${fit.paper.label}: ${fit.max} photos (${fit.cols} x ${fit.rows}).` + extra;
+    }
     if (countInput) {
       countInput.max = String(Math.max(1, fit.max || 200));
       const v = parseInt(countInput.value || '1', 10);
@@ -2723,7 +2837,7 @@ function renderPassportPhoto(tool) {
     prev.appendChild(canvas);
     const s = getSettings();
     const fit = calcFit();
-    document.getElementById('ppMeta').textContent = `Photo: ${canvas.width} ? ${canvas.height}px (${s.photo.wMm}x${s.photo.hMm} mm) @ ${s.dpi} DPI | Paper max: ${fit.max} copies`;
+    document.getElementById('ppMeta').textContent = `Photo: ${canvas.width} x ${canvas.height}px (${s.photo.wMm}x${s.photo.hMm} mm) @ ${s.dpi} DPI | Paper max: ${fit.max} copies`;
     updateFitInfo();
   }
 
@@ -2734,6 +2848,12 @@ function renderPassportPhoto(tool) {
       document.getElementById('ppYVal').textContent = document.getElementById('ppY').value;
       updatePreview();
     }
+    if (['ppCols','ppRows'].includes(e.target.id)) {
+      const f = calcFit();
+      const cnt = document.getElementById('ppCount');
+      if (f.grid && f.max > 0 && cnt) cnt.value = String(f.max);
+      updatePreview();
+    }
     if (['ppWmm','ppHmm','ppGap','ppMargin','ppCount'].includes(e.target.id)) updatePreview();
   });
   modalBody.addEventListener('change', (e) => {
@@ -2742,7 +2862,7 @@ function renderPassportPhoto(tool) {
       document.getElementById('ppCustomRow').style.display = isCustom ? 'grid' : 'none';
       updatePreview();
     }
-    if (['ppBg','ppDpi','ppPaper'].includes(e.target.id)) updatePreview();
+    if (['ppBg','ppDpi','ppPaper','ppOrient'].includes(e.target.id)) updatePreview();
   });
 
   wireDropZone('dz', { accept: 'image/*', multiple: false, onFiles: async (files) => {
@@ -2765,7 +2885,7 @@ function renderPassportPhoto(tool) {
         const canvas = makePassportCanvas();
         const blob = await canvasToBlob(canvas, 'image/jpeg', 1.0);
         downloadBlob(blob, 'passport-photo.jpg');
-        showResult('result', `<h4>Passport photo ready</h4><p>${canvas.width} ? ${canvas.height}px. Full quality JPG downloaded.</p>`);
+        showResult('result', `<h4>Passport photo ready</h4><p>${canvas.width} x ${canvas.height}px. Full quality JPG downloaded.</p>`);
         setStatus('status', 'Done! Single passport photo downloaded.', 'success');
       } catch (err) { setStatus('status', 'Failed: ' + (err.message||'Unknown error'), 'error'); }
       finally { btn.disabled = false; }
@@ -2780,7 +2900,8 @@ function renderPassportPhoto(tool) {
         const dpi = s.dpi;
         const gapPx = mmToPx(fit.gapMm, dpi);
         const marginPx = mmToPx(fit.marginMm, dpi);
-        const single = makePassportCanvas();
+        if (fit.grid && !(fit.photoW >= 5 && fit.photoH >= 5)) throw new Error('Grid bahut bada hai, rows/columns kam karein.');
+        const single = fit.grid ? makePassportCanvas(fit.photoW, fit.photoH) : makePassportCanvas();
         const sheetW = mmToPx(paper.wMm, dpi);
         const sheetH = mmToPx(paper.hMm, dpi);
         const sheet = document.createElement('canvas');
@@ -2789,8 +2910,8 @@ function renderPassportPhoto(tool) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0,0,sheetW,sheetH);
 
-        const cols = Math.max(1, Math.floor((sheetW - marginPx * 2 + gapPx) / (single.width + gapPx)));
-        const rows = Math.max(1, Math.floor((sheetH - marginPx * 2 + gapPx) / (single.height + gapPx)));
+        const cols = fit.grid ? fit.cols : Math.max(1, Math.floor((sheetW - marginPx * 2 + gapPx) / (single.width + gapPx)));
+        const rows = fit.grid ? fit.rows : Math.max(1, Math.floor((sheetH - marginPx * 2 + gapPx) / (single.height + gapPx)));
         const max = cols * rows;
         let requested = parseInt(document.getElementById('ppCount').value || '1', 10);
         if (!Number.isFinite(requested) || requested < 1) requested = 1;
@@ -2820,7 +2941,7 @@ function renderPassportPhoto(tool) {
         const blob = await canvasToBlob(sheet, 'image/jpeg', 1.0);
         const name = `passport-sheet-${paper.label.split(' ')[0].toLowerCase()}-${count}photos.jpg`;
         downloadBlob(blob, name);
-        showResult('result', `<h4>Print sheet ready</h4><p>${paper.label} sheet par ${count} photo(s) lag gayi hain (${cols} x ${rows} grid, max ${max}). Full quality ${dpi} DPI.</p><p class="small muted mt-8">Sheet size: ${sheetW} ? ${sheetH}px</p>`);
+        showResult('result', `<h4>Print sheet ready</h4><p>${paper.label} sheet par ${count} photo(s) lag gayi hain (${cols} x ${rows} grid, max ${max}). Full quality ${dpi} DPI.</p><p class="small muted mt-8">Sheet size: ${sheetW} x ${sheetH}px</p>`);
         setStatus('status', `Done! ${count} photos ka print sheet download ho gaya.`, 'success');
       } catch (err) { console.error(err); setStatus('status', 'Failed: ' + (err.message||'Unknown error'), 'error'); }
       finally { btn.disabled = false; }
@@ -3831,7 +3952,7 @@ function renderBgRemover(tool) {
     ctx.clearRect(0,0,w,h);
     ctx.drawImage(out, 0, 0, w, h);
     const meta = document.getElementById('bgMeta');
-    if (meta) meta.textContent = `Image: ${working.width} ? ${working.height}px | Brush: ${brushMode} (${brushSize}px)`;
+    if (meta) meta.textContent = `Image: ${working.width} x ${working.height}px | Brush: ${brushMode} (${brushSize}px)`;
   }
 
   function composeOutput() {

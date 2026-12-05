@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Patel Tools - All-in-One Document & Image Tools</title>
+  <meta name="description" content="Patel Tools - Free online document and image tools: merge PDF, compress image in KB, passport photo maker, crop, resize, and many more. All in your browser.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#1F8F7A">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <script>
+    (function(){ try { var t = localStorage.getItem('patel-tools-theme'); if(t==='dark' || t==='light'){ document.documentElement.setAttribute('data-theme', t); document.body && document.body.setAttribute('data-theme', t); } } catch(e){} })();
+  </script>
+  <div class="bg-shape bg-shape--a"></div>
+  <div class="bg-shape bg-shape--b"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand" id="brandHome" role="button" tabindex="0" aria-label="Go to home">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+            <path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M14 3v4a1 1 0 0 0 1 1h4" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M8 13h8M8 17h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-name">
+          <span class="brand-name-main">Patel</span><span class="brand-name-accent">Tools</span>
+        </div>
+      </div>
+          <div class="header-right">
+        <div class="trust-pill" title="Your files are processed in your browser">
+          <span class="trust-dot"></span>
+          <span>100% in your browser</span>
+        </div>
+        <button class="theme-toggle" id="themeToggle" aria-label="Switch theme" title="Switch dark/light mode">
+          <span class="theme-toggle-icon" id="themeToggleIcon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.55 1.55M17.55 17.55l1.55 1.55M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.55-1.55M17.55 6.45l1.55-1.55" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+          <span class="theme-toggle-text" id="themeToggleText">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero container">
+      <p class="eyebrow">Professional document & photo workspace</p>
+      <h1 class="hero-title">Every tool you need.<br><span class="hero-title-accent">Clean. Fast. Private.</span></h1>
+      <p class="hero-sub">Compress images in KB, remove background, resize in px/cm/mm, make passport photos, merge PDFs and more. Everything runs in your browser.</p>
+
+      <div class="search-wrap">
+        <div class="search-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <input type="text" id="toolSearch" class="search-input" placeholder="Search tools... (background remove, resize, merge, passport)" autocomplete="off" spellcheck="false">
+        <kbd class="search-kbd" id="searchKbd">/</kbd>
+      </div>
+
+      <div class="category-pills" id="categoryPills">
+        <button class="pill active" data-category="all">All Tools</button>
+        <button class="pill" data-category="image">Image Tools</button>
+        <button class="pill" data-category="photo">Photo & ID</button>
+        <button class="pill" data-category="pdf">PDF Tools</button>
+        <button class="pill" data-category="text">Text & Utilities</button>
+      </div>
+
+      <div class="quick-tags" aria-label="Popular tools">
+        <span class="quick-tags-label">Popular:</span>
+        <button class="quick-tag" data-tool-jump="compress-image">Compress Image (KB)</button>
+        <button class="quick-tag" data-tool-jump="bg-remover">Background Remove</button>
+        <button class="quick-tag" data-tool-jump="resize-image">Resize (px/cm/mm)</button>
+        <button class="quick-tag" data-tool-jump="passport-photo">Passport Photo</button>
+        <button class="quick-tag" data-tool-jump="merge-pdf">Merge PDF</button>
+      </div>
+    </section>
+
+    <section class="tools-section container">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title" id="sectionTitle">All tools</h2>
+          <p class="section-sub" id="sectionSub">Categorized tools for daily document and photo work</p>
+        </div>
+        <div class="tool-count" id="toolCount"></div>
+      </div>
+      <div id="toolsMount">
+        <div class="tools-grid" id="toolsGrid"></div>
+      </div>
+      <div class="empty-state" id="emptyState" style="display:none;">
+        <div class="empty-icon" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.6"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+        <h3>No tool found</h3>
+        <p>Try searching for "background", "resize", "merge", "passport" or "compress".</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-name-main">Patel</span><span class="brand-name-accent">Tools</span>
+      </div>
+      <p class="footer-note">Made for everyday document work. Files are processed locally in your browser for privacy.</p>
+      <p class="footer-copy">&copy; 2026 Patel Tools. Free to use.</p>
+    </div>
+  </footer>
+
+  <!-- Tool Workspace Modal -->
+  <div class="modal-overlay" id="modalOverlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <button class="back-btn" id="modalBack" aria-label="Back to all tools">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M15 19l-7-7 7-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="modal-tool-icon" id="modalIcon"></div>
+          <div>
+            <p class="modal-eyebrow" id="modalCategory"></p>
+            <h2 class="modal-title" id="modalTitle"></h2>
+          </div>
+        </div>
+        <button class="close-btn" id="modalClose" aria-label="Close">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <p class="modal-desc" id="modalDesc"></p>
+      <div class="modal-body" id="modalBody">
+        <!-- tool UI rendered here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Libraries (CDN) -->
+  <script>window.PT_LOCAL_LIBS = true;</script>
+  <script src="lib/pdf-lib.min.js"></script>
+  <script src="lib/pdf.min.js"></script>
+  <script src="lib/jszip.min.js"></script>
+  <script src="lib/FileSaver.min.js"></script>
+  <script src="lib/qrcode.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+
+
