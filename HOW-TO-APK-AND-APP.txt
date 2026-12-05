@@ -1,0 +1,40 @@
+PATEL TOOLS - APP PACKAGE
+=========================
+
+This folder contains the Patel Tools web app (works offline after first load for local files; CDN libraries may need internet on first use).
+
+WINDOWS APPLICATION (easy)
+--------------------------
+1. Double-click: "Start Patel Tools (App Window).vbs"
+   - Opens like an app window (uses Microsoft Edge app mode).
+2. Or double-click: "Start Patel Tools.bat"
+   - Opens in your default browser.
+
+To make a desktop shortcut:
+- Right-click "Start Patel Tools (App Window).vbs" -> Send to -> Desktop (create shortcut)
+- Rename shortcut to "Patel Tools"
+
+ANDROID APK (important)
+-----------------------
+A real signed APK cannot be generated on this PC because Android build tools (Java/Android SDK/Gradle) are not installed.
+But this project is PWA-ready (manifest + service worker). You can create an APK using one of these options:
+
+Option A (easiest): PWABuilder
+1. Host this folder on any HTTPS URL (GitHub Pages / Netlify / Vercel).
+2. Open https://www.pwabuilder.com
+3. Enter your hosted URL -> Package for Android -> download APK/AAB.
+
+Option B: Bubblewrap (CLI, needs Node + Android SDK)
+- Use the same hosted URL and generate TWA APK.
+
+Option C: Install as App (no APK file needed)
+- Host the site on HTTPS, open in Chrome on Android -> menu -> "Add to Home screen" / "Install app".
+
+FILES
+-----
+index.html      - main app
+styles.css      - styles
+app.js          - app logic
+manifest.webmanifest - PWA manifest
+sw.js           - service worker
+icon.svg        - app icon
