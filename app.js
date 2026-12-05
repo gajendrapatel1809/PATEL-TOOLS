@@ -530,22 +530,46 @@ function dropZoneHTML(id, accept, multiple, label, hint) {
     <div class="file-list" id="${id}-list"></div>`;
 }
 
+// Chuni hui files ko turant memory mein copy kar leta hai.
+// Android par baad mein file dobara padhne par "NotReadableError" aa sakta hai.
+async function snapshotFiles(files) {
+  const out = [];
+  let failed = 0;
+  for (const f of files) {
+    try {
+      const buf = await f.arrayBuffer();
+      out.push(new File([buf], f.name, { type: f.type, lastModified: f.lastModified }));
+    } catch (e) {
+      failed++;
+    }
+  }
+  if (failed) {
+    showToast('File padh nahi paye (' + failed + '). Photo ko phone ke Gallery/Files se chuno, Google Photos ya cloud se nahi.', 7000);
+  }
+  return out;
+}
+
 function wireDropZone(zoneId, {accept, multiple, onFiles}) {
   const zone = document.getElementById(zoneId);
   const input = document.getElementById(zoneId + '-input');
   if (!zone || !input) return;
-  input.addEventListener('change', () => {
-    const files = Array.from(input.files || []);
-    if (files.length) onFiles(multiple ? files : [files[0]]);
+  input.addEventListener('change', async () => {
+    let files = Array.from(input.files || []);
+    if (files.length) {
+      files = await snapshotFiles(multiple ? files : [files[0]]);
+      if (files.length) onFiles(multiple ? files : [files[0]]);
+    }
     input.value = '';
   });
   zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dragover'); });
   zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
-  zone.addEventListener('drop', (e) => {
+  zone.addEventListener('drop', async (e) => {
     e.preventDefault();
     zone.classList.remove('dragover');
     let files = Array.from(e.dataTransfer.files || []);
     if (accept) files = files.filter(f => matchesAccept(f, accept));
+    if (!files.length) return;
+    files = await snapshotFiles(multiple ? files : [files[0]]);
     if (!files.length) return;
     onFiles(multiple ? files : [files[0]]);
   });
